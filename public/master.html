@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Мастер</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 20px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+    th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+    th { background: #28a745; color: white; }
+    button { padding: 5px 10px; margin: 2px; cursor: pointer; border: none; color: white; }
+    .take { background: #007bff; }
+    .done { background: #28a745; }
+    input { padding: 5px; margin: 10px 0; }
+  </style>
+</head>
+<body>
+  <h1>Панель мастера</h1>
+  
+  <label>ID мастера:</label>
+  <input type="number" id="masterId" value="2" min="2" max="3">
+  <button onclick="loadRequests()">Загрузить</button>
+  
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Клиент</th>
+        <th>Телефон</th>
+        <th>Адрес</th>
+        <th>Проблема</th>
+        <th>Статус</th>
+        <th>Действия</th>
+      </tr>
+    </thead>
+    <tbody id="requestsTable"></tbody>
+  </table>
+
+  <script>
+    let requests = [];
+    
+    async function loadRequests() {
+      const masterId = document.getElementById('masterId').value;
+      if (!masterId) return;
+      
+      const response = await fetch(`/master/requests?masterId=${masterId}`);
+      requests = await response.json();
+      renderTable();
+    }
+    
+    function renderTable() {
+      const tbody = document.getElementById('requestsTable');
+      tbody.innerHTML = requests.map(req => `
+        <tr>
+          <td>${req.id}</td>
+          <td>${req.clientName}</td>
+          <td>${req.phone}</td>
+          <td>${req.address}</td>
+          <td>${req.problemText}</td>
+          <td>${req.status}</td>
+          <td>
+            ${req.status === 'assigned' ? `
+              <button class="take" onclick="takeRequest(${req.id})">Взять в работу</button>
+            ` : ''}
+            ${req.status === 'in_progress' ? `
+              <button class="done" onclick="doneRequest(${req.id})">Завершить</button>
+            ` : ''}
+          </td>
+        </tr>
+      `).join('');
+    }
+    
+    async function takeRequest(id) {
+      const response = await fetch(`/master/requests/${id}/take`, {
+        method: 'POST'
+      });
+      
+      if (response.status === 409) {
+        alert('Заявка уже взята в работу другим мастером');
+      }
+      
+      loadRequests();
+    }
+    
+    async function doneRequest(id) {
+      await fetch(`/master/requests/${id}/done`, {
+        method: 'POST'
+      });
+      
+      loadRequests();
+    }
+    
+    loadRequests();
+  </script>
+</body>
+</html>

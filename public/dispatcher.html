@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Диспетчер</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 20px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+    th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+    th { background: #007bff; color: white; }
+    button { padding: 5px 10px; margin: 2px; cursor: pointer; }
+    .assign { background: #28a745; color: white; border: none; }
+    .cancel { background: #dc3545; color: white; border: none; }
+    select { padding: 5px; margin: 10px 0; }
+  </style>
+</head>
+<body>
+  <h1>Панель диспетчера</h1>
+  
+  <label>Фильтр по статусу:</label>
+  <select id="statusFilter">
+    <option value="">Все</option>
+    <option value="new">new</option>
+    <option value="assigned">assigned</option>
+    <option value="in_progress">in_progress</option>
+    <option value="done">done</option>
+    <option value="canceled">canceled</option>
+  </select>
+  
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Клиент</th>
+        <th>Телефон</th>
+        <th>Адрес</th>
+        <th>Проблема</th>
+        <th>Статус</th>
+        <th>Мастер</th>
+        <th>Действия</th>
+      </tr>
+    </thead>
+    <tbody id="requestsTable"></tbody>
+  </table>
+
+  <script>
+    let requests = [];
+    
+    async function loadRequests() {
+      const status = document.getElementById('statusFilter').value;
+      const url = status ? `/dispatcher/requests?status=${status}` : '/dispatcher/requests';
+      
+      const response = await fetch(url);
+      requests = await response.json();
+      renderTable();
+    }
+    
+    function renderTable() {
+      const tbody = document.getElementById('requestsTable');
+      tbody.innerHTML = requests.map(req => `
+        <tr>
+          <td>${req.id}</td>
+          <td>${req.clientName}</td>
+          <td>${req.phone}</td>
+          <td>${req.address}</td>
+          <td>${req.problemText}</td>
+          <td>${req.status}</td>
+          <td>${req.assignedTo || '-'}</td>
+          <td>
+            ${req.status === 'new' ? `
+              <button class="assign" onclick="assignMaster(${req.id})">Назначить</button>
+            ` : ''}
+            ${req.status !== 'canceled' && req.status !== 'done' ? `
+              <button class="cancel" onclick="cancelRequest(${req.id})">Отменить</button>
+            ` : ''}
+          </td>
+        </tr>
+      `).join('');
+    }
+    
+    async function assignMaster(id) {
+      const masterId = prompt('Введите ID мастера (2 или 3):');
+      if (!masterId) return;
+      
+      await fetch(`/dispatcher/requests/${id}/assign`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ masterId: parseInt(masterId) })
+      });
+      
+      loadRequests();
+    }
+    
+    async function cancelRequest(id) {
+      if (!confirm('Отменить заявку?')) return;
+      
+      await fetch(`/dispatcher/requests/${id}/cancel`, {
+        method: 'POST'
+      });
+      
+      loadRequests();
+    }
+    
+    document.getElementById('statusFilter').addEventListener('change', loadRequests);
+    loadRequests();
+  </script>
+</body>
+</html>
