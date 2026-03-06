@@ -4,6 +4,10 @@ const { db } = require('../db/database');
 const dispatcherRoutes = require('./dispatcher');
 const masterRoutes = require('./master');
 
+router.get('/', (req, res) => {
+  res.redirect('/create.html');
+});
+
 router.get('/health', (req, res) => {
   res.json({ status: 'ok' });
 });
